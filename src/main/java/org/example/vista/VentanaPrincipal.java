@@ -1,0 +1,231 @@
+package org.example.vista;
+
+import org.example.dao.MedicamentoDAO;
+import org.example.modelo.Medicamento;
+
+import javax.swing.BorderFactory;
+import javax.swing.JButton;
+import javax.swing.JComboBox;
+import javax.swing.JFrame;
+import javax.swing.JLabel;
+import javax.swing.JOptionPane;
+import javax.swing.JPanel;
+import javax.swing.JScrollPane;
+import javax.swing.JTable;
+import javax.swing.JTextField;
+import javax.swing.ListSelectionModel;
+import javax.swing.table.DefaultTableModel;
+import java.awt.BorderLayout;
+import java.awt.FlowLayout;
+import java.awt.GridBagConstraints;
+import java.awt.GridBagLayout;
+import java.awt.Insets;
+import java.sql.SQLException;
+import java.util.List;
+
+/**
+ * Pantalla principal del botiquín (ver docs/mockup.md).
+ * <pre>
+ *  NORTH  -> formulario
+ *  CENTER -> tabla de medicamentos
+ *  SOUTH  -> botones Agregar / Modificar / Eliminar
+ * </pre>
+ */
+public class VentanaPrincipal extends JFrame {
+
+    private static final String[] COLUMNAS = {
+            "ID", "Nombre", "Principio activo", "Uso", "Forma", "Vencimiento"
+    };
+
+    private final MedicamentoDAO dao = new MedicamentoDAO();
+
+    // --- Formulario ---
+    private final JTextField txtNombre = new JTextField(20);
+    private final JTextField txtPrincipioActivo = new JTextField(20);
+    private final JTextField txtUso = new JTextField(20);
+    private final JComboBox<String> cbForma = new JComboBox<>(Medicamento.FORMAS);
+    /** Formato esperado: AAAA-MM-DD (ej. 2027-05-31). */
+    private final JTextField txtVencimiento = new JTextField(10);
+
+    // --- Tabla ---
+    private final DefaultTableModel modeloTabla = new DefaultTableModel(COLUMNAS, 0) {
+        @Override
+        public boolean isCellEditable(int row, int column) {
+            return false; // la edición se hace desde el formulario
+        }
+    };
+    private final JTable tabla = new JTable(modeloTabla);
+
+    // --- Botones ---
+    private final JButton btnAgregar = new JButton("Agregar");
+    private final JButton btnModificar = new JButton("Modificar");
+    private final JButton btnEliminar = new JButton("Eliminar");
+
+    public VentanaPrincipal() {
+        super("Botiquín - Medicamentos");
+        setDefaultCloseOperation(JFrame.EXIT_ON_CLOSE);
+        setLayout(new BorderLayout(8, 8));
+
+        add(crearFormulario(), BorderLayout.NORTH);
+        add(crearTabla(), BorderLayout.CENTER);
+        add(crearBotones(), BorderLayout.SOUTH);
+
+        setSize(900, 550);
+        setLocationRelativeTo(null);
+
+        cargarTabla();
+    }
+
+    // ------------------------------------------------------------------
+    // Construcción de la interfaz
+    // ------------------------------------------------------------------
+
+    private JPanel crearFormulario() {
+        JPanel panel = new JPanel(new GridBagLayout());
+        panel.setBorder(BorderFactory.createTitledBorder("Datos del medicamento"));
+
+        GridBagConstraints c = new GridBagConstraints();
+        c.insets = new Insets(4, 6, 4, 6);
+        c.anchor = GridBagConstraints.WEST;
+        c.fill = GridBagConstraints.HORIZONTAL;
+
+        // Fila 0
+        agregarCampo(panel, c, 0, 0, "Nombre:", txtNombre);
+        agregarCampo(panel, c, 0, 2, "Principio activo:", txtPrincipioActivo);
+        // Fila 1
+        agregarCampo(panel, c, 1, 0, "Uso:", txtUso);
+        agregarCampo(panel, c, 1, 2, "Forma:", cbForma);
+        // Fila 2
+        agregarCampo(panel, c, 2, 0, "Vencimiento (AAAA-MM-DD):", txtVencimiento);
+
+        return panel;
+    }
+
+    private void agregarCampo(JPanel panel, GridBagConstraints c, int fila, int col,
+                              String etiqueta, java.awt.Component campo) {
+        c.gridy = fila;
+        c.gridx = col;
+        c.weightx = 0;
+        panel.add(new JLabel(etiqueta), c);
+        c.gridx = col + 1;
+        c.weightx = 1;
+        panel.add(campo, c);
+    }
+
+    private JScrollPane crearTabla() {
+        tabla.setSelectionMode(ListSelectionModel.SINGLE_SELECTION);
+        tabla.getTableHeader().setReorderingAllowed(false);
+        // Al seleccionar una fila se copian sus datos al formulario
+        tabla.getSelectionModel().addListSelectionListener(e -> {
+            if (!e.getValueIsAdjusting()) {
+                filaSeleccionadaAFormulario();
+            }
+        });
+        return new JScrollPane(tabla);
+    }
+
+    private JPanel crearBotones() {
+        JPanel panel = new JPanel(new FlowLayout(FlowLayout.CENTER, 12, 8));
+        btnAgregar.addActionListener(e -> agregar());
+        btnModificar.addActionListener(e -> modificar());
+        btnEliminar.addActionListener(e -> eliminar());
+        panel.add(btnAgregar);
+        panel.add(btnModificar);
+        panel.add(btnEliminar);
+        return panel;
+    }
+
+    // ------------------------------------------------------------------
+    // Acciones de los botones (a completar)
+    // ------------------------------------------------------------------
+
+    /** Botón "Agregar". */
+    private void agregar() {
+        // TODO: Agregar un medicamento nuevo:
+        //  1. Validar el formulario (nombre, principio activo y uso no vacíos;
+        //     vencimiento con formato AAAA-MM-DD -> LocalDate.parse(txtVencimiento.getText().trim())).
+        //  2. Crear new Medicamento(nombre, principioActivo, uso, forma, vencimiento)
+        //     (forma = (String) cbForma.getSelectedItem()).
+        //  3. Llamar a dao.agregar(m) dentro de try/catch (SQLException -> mostrarError(...)).
+        //  4. Llamar a cargarTabla() y limpiarFormulario().
+        JOptionPane.showMessageDialog(this, "Agregar: pendiente de implementar.");
+    }
+
+    /** Botón "Modificar". */
+    private void modificar() {
+        // TODO: Modificar el medicamento seleccionado en la tabla:
+        //  1. Obtener el id con idSeleccionado(); si es -1, avisar "Seleccione un medicamento".
+        //  2. Validar el formulario igual que en agregar().
+        //  3. Crear new Medicamento(id, nombre, principioActivo, uso, forma, vencimiento).
+        //  4. Llamar a dao.modificar(m) dentro de try/catch (SQLException -> mostrarError(...)).
+        //  5. Llamar a cargarTabla() y limpiarFormulario().
+        JOptionPane.showMessageDialog(this, "Modificar: pendiente de implementar.");
+    }
+
+    /** Botón "Eliminar". */
+    private void eliminar() {
+        // TODO: Eliminar el medicamento seleccionado en la tabla:
+        //  1. Obtener el id con idSeleccionado(); si es -1, avisar "Seleccione un medicamento".
+        //  2. Pedir confirmación con JOptionPane.showConfirmDialog(...).
+        //  3. Si confirma, llamar a dao.eliminar(id) dentro de try/catch (SQLException -> mostrarError(...)).
+        //  4. Llamar a cargarTabla() y limpiarFormulario().
+        JOptionPane.showMessageDialog(this, "Eliminar: pendiente de implementar.");
+    }
+
+    // ------------------------------------------------------------------
+    // Utilidades
+    // ------------------------------------------------------------------
+
+    /** Recarga la tabla con los datos de la base. */
+    private void cargarTabla() {
+        modeloTabla.setRowCount(0);
+        try {
+            List<Medicamento> lista = dao.listar();
+            for (Medicamento m : lista) {
+                modeloTabla.addRow(new Object[]{
+                        m.getId(),
+                        m.getNombre(),
+                        m.getPrincipioActivo(),
+                        m.getUso(),
+                        m.getForma(),
+                        m.getVencimiento()
+                });
+            }
+        } catch (SQLException ex) {
+            mostrarError("No se pudo cargar la lista de medicamentos.\n"
+                    + "¿Está levantado el contenedor (docker compose up -d)?\n\n" + ex.getMessage());
+        }
+    }
+
+    /** Copia la fila seleccionada al formulario. */
+    private void filaSeleccionadaAFormulario() {
+        int fila = tabla.getSelectedRow();
+        if (fila < 0) {
+            return;
+        }
+        txtNombre.setText(String.valueOf(modeloTabla.getValueAt(fila, 1)));
+        txtPrincipioActivo.setText(String.valueOf(modeloTabla.getValueAt(fila, 2)));
+        txtUso.setText(String.valueOf(modeloTabla.getValueAt(fila, 3)));
+        cbForma.setSelectedItem(modeloTabla.getValueAt(fila, 4));
+        txtVencimiento.setText(String.valueOf(modeloTabla.getValueAt(fila, 5)));
+    }
+
+    /** Id del medicamento seleccionado en la tabla, o -1 si no hay selección. */
+    private int idSeleccionado() {
+        int fila = tabla.getSelectedRow();
+        return fila < 0 ? -1 : (int) modeloTabla.getValueAt(fila, 0);
+    }
+
+    private void limpiarFormulario() {
+        txtNombre.setText("");
+        txtPrincipioActivo.setText("");
+        txtUso.setText("");
+        cbForma.setSelectedIndex(0);
+        txtVencimiento.setText("");
+        tabla.clearSelection();
+    }
+
+    private void mostrarError(String mensaje) {
+        JOptionPane.showMessageDialog(this, mensaje, "Error", JOptionPane.ERROR_MESSAGE);
+    }
+}

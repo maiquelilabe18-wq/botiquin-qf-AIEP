@@ -1,0 +1,19 @@
+services:
+  db:
+    image: postgres:16
+    container_name: botiquin-db
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${DB_NAME:-botiquin}
+      POSTGRES_USER: ${DB_USER:-botiquin}
+      POSTGRES_PASSWORD: ${DB_PASSWORD:-botiquin}
+    ports:
+      - "${DB_PORT:-5433}:5432"
+    volumes:
+      # Datos persistentes entre reinicios del contenedor
+      - botiquin-data:/var/lib/postgresql/data
+      # Se ejecuta SOLO la primera vez (cuando el volumen está vacío)
+      - ./init.sql:/docker-entrypoint-initdb.d/init.sql:ro
+
+volumes:
+  botiquin-data:
