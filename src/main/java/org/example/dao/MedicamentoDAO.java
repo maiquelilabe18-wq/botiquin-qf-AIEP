@@ -15,10 +15,10 @@ import java.util.List;
  */
 public class MedicamentoDAO {
 
-    /** Devuelve todos los medicamentos ordenados por id. */
+    /** Devuelve todos los medicamentos ordenados alfabéticamente (A-Z) por nombre. */
     public List<Medicamento> listar() throws SQLException {
         String sql = "SELECT id, nombre, principio_activo, uso, forma, vencimiento "
-                + "FROM medicamento ORDER BY id";
+                + "FROM medicamento ORDER BY LOWER(nombre)";
         List<Medicamento> lista = new ArrayList<>();
 
         try (Connection con = Conexion.obtener();
@@ -34,6 +34,47 @@ public class MedicamentoDAO {
                         rs.getString("forma"),
                         rs.getDate("vencimiento").toLocalDate()
                 ));
+            }
+        }
+        return lista;
+    }
+
+    /**
+     * Busca medicamentos cuyo nombre o principio activo contenga el texto dado.
+     * La búsqueda no distingue mayúsculas/minúsculas y el resultado queda
+     * ordenado alfabéticamente (A-Z) por nombre.
+     *
+     * @param texto parte del nombre o del principio activo a buscar.
+     *              Si viene vacío o en blanco, se devuelve el listado completo.
+     */
+    public List<Medicamento> buscar(String texto) throws SQLException {
+        if (texto == null || texto.isBlank()) {
+            return listar();
+        }
+
+        String sql = "SELECT id, nombre, principio_activo, uso, forma, vencimiento "
+                + "FROM medicamento "
+                + "WHERE LOWER(nombre) LIKE LOWER(?) OR LOWER(principio_activo) LIKE LOWER(?) "
+                + "ORDER BY LOWER(nombre)";
+        List<Medicamento> lista = new ArrayList<>();
+        String comodin = "%" + texto.trim() + "%";
+
+        try (Connection con = Conexion.obtener();
+             PreparedStatement ps = con.prepareStatement(sql)) {
+            ps.setString(1, comodin);
+            ps.setString(2, comodin);
+
+            try (ResultSet rs = ps.executeQuery()) {
+                while (rs.next()) {
+                    lista.add(new Medicamento(
+                            rs.getInt("id"),
+                            rs.getString("nombre"),
+                            rs.getString("principio_activo"),
+                            rs.getString("uso"),
+                            rs.getString("forma"),
+                            rs.getDate("vencimiento").toLocalDate()
+                    ));
+                }
             }
         }
         return lista;

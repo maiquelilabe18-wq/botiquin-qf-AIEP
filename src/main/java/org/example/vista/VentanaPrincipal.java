@@ -15,7 +15,10 @@ import javax.swing.JTable;
 import javax.swing.JTextField;
 import javax.swing.ListSelectionModel;
 import javax.swing.table.DefaultTableModel;
+import javax.swing.event.DocumentEvent;
+import javax.swing.event.DocumentListener;
 import java.awt.BorderLayout;
+import java.awt.Color;
 import java.awt.FlowLayout;
 import java.awt.GridBagConstraints;
 import java.awt.GridBagLayout;
@@ -39,6 +42,9 @@ public class VentanaPrincipal extends JFrame {
 
     private final MedicamentoDAO dao = new MedicamentoDAO();
 
+    /** Cantidad total de medicamentos en el botiquín (sin filtro). */
+    private int totalMedicamentos = 0;
+
     // --- Formulario ---
     private final JTextField txtNombre = new JTextField(20);
     private final JTextField txtPrincipioActivo = new JTextField(20);
@@ -46,6 +52,10 @@ public class VentanaPrincipal extends JFrame {
     private final JComboBox<String> cbForma = new JComboBox<>(Medicamento.FORMAS);
     /** Formato esperado: AAAA-MM-DD (ej. 2027-05-31). */
     private final JTextField txtVencimiento = new JTextField(10);
+
+    // --- Búsqueda ---
+    private final JTextField txtBuscar = new JTextField(25);
+    private final JLabel lblEstado = new JLabel(" ");
 
     // --- Tabla ---
     private final DefaultTableModel modeloTabla = new DefaultTableModel(COLUMNAS, 0) {
@@ -67,10 +77,10 @@ public class VentanaPrincipal extends JFrame {
         setLayout(new BorderLayout(8, 8));
 
         add(crearFormulario(), BorderLayout.NORTH);
-        add(crearTabla(), BorderLayout.CENTER);
+        add(crearPanelCentral(), BorderLayout.CENTER);
         add(crearBotones(), BorderLayout.SOUTH);
 
-        setSize(900, 550);
+        setSize(900, 600);
         setLocationRelativeTo(null);
 
         cargarTabla();
@@ -110,6 +120,44 @@ public class VentanaPrincipal extends JFrame {
         c.gridx = col + 1;
         c.weightx = 1;
         panel.add(campo, c);
+    }
+
+    /** Panel central: búsqueda (arriba) + tabla (centro) + estado (abajo). */
+    private JPanel crearPanelCentral() {
+        JPanel panel = new JPanel(new BorderLayout(6, 6));
+        panel.add(crearPanelBusqueda(), BorderLayout.NORTH);
+        panel.add(crearTabla(), BorderLayout.CENTER);
+
+        lblEstado.setHorizontalAlignment(JLabel.LEFT);
+        panel.add(lblEstado, BorderLayout.SOUTH);
+        return panel;
+    }
+
+    /** Campo para buscar por nombre o principio activo (filtra mientras se escribe). */
+    private JPanel crearPanelBusqueda() {
+        JPanel panel = new JPanel(new FlowLayout(FlowLayout.LEFT, 6, 4));
+        panel.setBorder(BorderFactory.createTitledBorder("Buscar (nombre o principio activo)"));
+        panel.add(new JLabel("Buscar:"));
+        panel.add(txtBuscar);
+
+        txtBuscar.getDocument().addDocumentListener(new DocumentListener() {
+            @Override
+            public void insertUpdate(DocumentEvent e) {
+                aplicarFiltro();
+            }
+
+            @Override
+            public void removeUpdate(DocumentEvent e) {
+                aplicarFiltro();
+            }
+
+            @Override
+            public void changedUpdate(DocumentEvent e) {
+                aplicarFiltro();
+            }
+        });
+
+        return panel;
     }
 
     private JScrollPane crearTabla() {
@@ -176,24 +224,61 @@ public class VentanaPrincipal extends JFrame {
     // Utilidades
     // ------------------------------------------------------------------
 
-    /** Recarga la tabla con los datos de la base. */
+    /**
+     * Recarga la tabla con el listado completo (sin filtro) y actualiza el
+     * total de medicamentos. Se usa al abrir la ventana y después de
+     * agregar/modificar/eliminar.
+     */
     private void cargarTabla() {
-        modeloTabla.setRowCount(0);
         try {
-            List<Medicamento> lista = dao.listar();
-            for (Medicamento m : lista) {
-                modeloTabla.addRow(new Object[]{
-                        m.getId(),
-                        m.getNombre(),
-                        m.getPrincipioActivo(),
-                        m.getUso(),
-                        m.getForma(),
-                        m.getVencimiento()
-                });
-            }
+            totalMedicamentos = dao.listar().size();
         } catch (SQLException ex) {
+            totalMedicamentos = 0;
             mostrarError("No se pudo cargar la lista de medicamentos.\n"
                     + "¿Está levantado el contenedor (docker compose up -d)?\n\n" + ex.getMessage());
+            return;
+        }
+        aplicarFiltro();
+    }
+
+    /**
+     * Filtra la tabla según el texto escrito en {@link #txtBuscar} (nombre o
+     * principio activo, sin distinguir mayúsculas/minúsculas) y actualiza el
+     * mensaje de estado con el total y, si no hay coincidencias, un aviso claro.
+     */
+    private void aplicarFiltro() {
+        String texto = txtBuscar.getText().trim();
+        try {
+            List<Medicamento> lista = texto.isBlank() ? dao.listar() : dao.buscar(texto);
+            mostrarEnTabla(lista);
+
+            if (lista.isEmpty()) {
+                lblEstado.setForeground(Color.RED);
+                lblEstado.setText("No se encontró ningún medicamento para \"" + texto + "\".");
+            } else if (texto.isBlank()) {
+                lblEstado.setForeground(Color.DARK_GRAY);
+                lblEstado.setText("Total: " + totalMedicamentos + " medicamento(s).");
+            } else {
+                lblEstado.setForeground(Color.DARK_GRAY);
+                lblEstado.setText("Mostrando " + lista.size() + " de " + totalMedicamentos + " medicamento(s).");
+            }
+        } catch (SQLException ex) {
+            mostrarError("No se pudo buscar en la lista de medicamentos.\n\n" + ex.getMessage());
+        }
+    }
+
+    /** Vuelca una lista de medicamentos en la tabla, reemplazando su contenido. */
+    private void mostrarEnTabla(List<Medicamento> lista) {
+        modeloTabla.setRowCount(0);
+        for (Medicamento m : lista) {
+            modeloTabla.addRow(new Object[]{
+                    m.getId(),
+                    m.getNombre(),
+                    m.getPrincipioActivo(),
+                    m.getUso(),
+                    m.getForma(),
+                    m.getVencimiento()
+            });
         }
     }
 
